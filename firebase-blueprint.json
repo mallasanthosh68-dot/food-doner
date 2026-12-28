@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "Donation": {
+      "title": "Food Donation Listing",
+      "description": "Publicly browsable surplus fresh food listing with food safety stamp, bulk rescue flag, optional donor GPS coordinates, and server-managed portion inventory.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "enum": ["bakery", "produce", "meals", "fruit", "cafe"] },
+        "dietaryTags": { "type": "array", "maxItems": 6, "items": { "type": "string", "maxLength": 30 } },
+        "allergens": { "type": "array", "maxItems": 6, "items": { "type": "string", "maxLength": 30 } },
+        "storageTemp": { "type": "string", "enum": ["Hot", "Chilled", "Room temp"] },
+        "preparedAtLabel": { "type": "string", "maxLength": 80 },
+        "reheatNote": { "type": "string", "maxLength": 160 },
+        "bulkRescue": { "type": "boolean" },
+        "donorName": { "type": "string", "maxLength": 80 },
+        "donorType": { "type": "string", "enum": ["Bakery", "Restaurant", "Grocery", "Community Kitchen", "Event Caterer", "Neighbor"] },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "area": { "type": "string", "maxLength": 100 },
+        "pickupLocation": { "type": "string", "maxLength": 160 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "pickupWindowLabel": { "type": "string", "maxLength": 80 },
+        "pickupWindowEnd": { "type": "string", "maxLength": 40 },
+        "freshnessNote": { "type": "string", "maxLength": 160 },
+        "unitLabel": { "type": "string", "maxLength": 40 },
+        "totalPortions": { "type": "integer", "minimum": 1, "maximum": 500 },
+        "remainingPortions": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "waitlistCount": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "priceType": { "type": "string", "enum": ["free", "discounted"] },
+        "suggestedPrice": { "type": "number", "minimum": 0, "maximum": 5000 },
+        "imageKey": { "type": "string", "enum": ["bakery", "produce", "meals", "fruit", "cafe", "hero"] },
+        "status": { "type": "string", "enum": ["available", "claimed", "closed"] },
+        "isSeeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "title", "description", "category", "donorName", "donorType",
+        "ownerId", "area", "pickupLocation", "pickupWindowLabel",
+        "pickupWindowEnd", "unitLabel", "totalPortions", "remainingPortions",
+        "priceType", "suggestedPrice", "imageKey", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "Booking": {
+      "title": "Fresh Food Reservation",
+      "description": "Private reservation record with QR pickup code, on-my-way hold check-in, and auto-release expiry.",
+      "type": "object",
+      "properties": {
+        "donationId": { "type": "string", "maxLength": 128 },
+        "donationTitle": { "type": "string", "maxLength": 100 },
+        "donationImageKey": { "type": "string", "enum": ["bakery", "produce", "meals", "fruit", "cafe", "hero"] },
+        "unitLabel": { "type": "string", "maxLength": 40 },
+        "donorName": { "type": "string", "maxLength": 80 },
+        "donorId": { "type": "string", "maxLength": 128 },
+        "recipientId": { "type": "string", "maxLength": 128 },
+        "recipientName": { "type": "string", "maxLength": 80 },
+        "portions": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "pickupCode": { "type": "string", "maxLength": 16, "pattern": "^HS-[A-Z0-9]{4,8}$" },
+        "pickupWindowLabel": { "type": "string", "maxLength": 80 },
+        "pickupLocation": { "type": "string", "maxLength": 160 },
+        "holdExpiresAt": { "type": "string", "maxLength": 40 },
+        "checkedInAt": { "type": "string", "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["confirmed", "picked_up", "cancelled", "expired"] },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "donationId", "donationTitle", "donationImageKey", "donorName",
+        "donorId", "recipientId", "recipientName", "portions", "pickupCode",
+        "pickupWindowLabel", "pickupLocation", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "WaitlistEntry": {
+      "title": "Listing Waitlist Entry",
+      "description": "Private waitlist signup for a fully booked donation listing.",
+      "type": "object",
+      "properties": {
+        "donationId": { "type": "string", "maxLength": 128 },
+        "donationTitle": { "type": "string", "maxLength": 100 },
+        "donorId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 80 },
+        "portionsWanted": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "status": { "type": "string", "enum": ["waiting", "notified", "left"] },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["donationId", "donationTitle", "donorId", "userId", "userName", "portionsWanted", "status", "createdAt", "updatedAt"]
+    },
+    "FoodRequest": {
+      "title": "Community Food Request",
+      "description": "Publicly readable demand-first request posted by shelters, NGOs, hostels, or community groups needing fresh food.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 100 },
+        "organizationName": { "type": "string", "maxLength": 80 },
+        "organizationType": { "type": "string", "enum": ["Shelter", "Community Kitchen", "NGO", "Student Hostel", "Neighborhood Group"] },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "area": { "type": "string", "maxLength": 100 },
+        "dietaryNeeds": { "type": "array", "maxItems": 6, "items": { "type": "string", "maxLength": 30 } },
+        "neededPortions": { "type": "integer", "minimum": 1, "maximum": 500 },
+        "fulfilledPortions": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "neededByLabel": { "type": "string", "maxLength": 80 },
+        "neededByIso": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["open", "fulfilled", "closed"] },
+        "isSeeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "title", "organizationName", "organizationType", "ownerId",
+        "area", "neededPortions", "fulfilledPortions", "neededByLabel",
+        "neededByIso", "status", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/donations/{donationId}": {
+      "schema": "Donation",
+      "description": "Public catalog of fresh food surplus listings with safety stamps and bulk rescue support; writes are server-only."
+    },
+    "/bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "Private reservation records visible only to recipientId or donorId; writes are server-only."
+    },
+    "/waitlist/{entryId}": {
+      "schema": "WaitlistEntry",
+      "description": "Private waitlist entries visible only to userId or donorId; writes are server-only."
+    },
+    "/requests/{requestId}": {
+      "schema": "FoodRequest",
+      "description": "Public demand-first community food request board; writes are server-only."
+    }
+  }
+}

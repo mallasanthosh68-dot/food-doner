@@ -1,0 +1,225 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: donations
+// Document ID: {donationId} (auto-generated ID or seed-* ID)
+// Publicly browsable surplus fresh food catalog with food safety stamps,
+// bulk rescue flags, optional donor GPS coordinates, and server-managed
+// portion inventory. Contains NO email, phone, or private pickup codes.
+// Fields:
+//   - title: string (required, max 100) - Short title describing the surplus food
+//   - description: string (required, max 600) - Food details, ingredients, packaging
+//   - category: string (required, enum: bakery|produce|meals|fruit|cafe)
+//   - dietaryTags: list of strings (optional, max 6 items, max 30 chars each)
+//   - allergens: list of strings (optional, max 6 items, max 30 chars each)
+//   - storageTemp: string (optional, enum: Hot|Chilled|Room temp)
+//   - preparedAtLabel: string (optional, max 80) - When food was prepared/baked
+//   - reheatNote: string (optional, max 160) - Storage or reheating guidance
+//   - bulkRescue: bool (optional) - True for large/catering rescue batches
+//   - donorName: string (required, max 80) - Public display name of the donor
+//   - donorType: string (required, enum: Bakery|Restaurant|Grocery|Community Kitchen|Event Caterer|Neighbor)
+//   - ownerId: string (required, max 128, immutable) - Firebase Auth UID or 'community-seed'
+//   - area: string (required, max 100) - Public neighborhood/area name
+//   - pickupLocation: string (required, max 160) - Public pickup counter/hub description
+//   - lat: number (optional, -90..90) - Optional public pickup latitude
+//   - lng: number (optional, -180..180) - Optional public pickup longitude
+//   - pickupWindowLabel: string (required, max 80) - Human-readable pickup window
+//   - pickupWindowEnd: string (required, max 40, ISO 8601) - Pickup deadline
+//   - freshnessNote: string (optional, max 160) - Preparation/storage note
+//   - unitLabel: string (required, max 40) - Label for one bookable portion
+//   - totalPortions: int (required, 1..500) - Original portion count
+//   - remainingPortions: int (required, 0..500) - Live remaining portions
+//   - waitlistCount: int (optional, 0..500) - Active waitlist count
+//   - priceType: string (required, enum: free|discounted)
+//   - suggestedPrice: number (required, 0..5000)
+//   - imageKey: string (required, enum: bakery|produce|meals|fruit|cafe|hero)
+//   - status: string (required, enum: available|claimed|closed)
+//   - isSeeded: bool (optional) - True for starter catalog items
+//   - createdAt: string (required, max 40, ISO 8601, immutable)
+//   - updatedAt: string (required, max 40, ISO 8601)
+//
+// Collection: requests
+// Document ID: {requestId} (auto-generated ID or seed-req-* ID)
+// Publicly browsable demand-first community food request board posted by
+// shelters, NGOs, hostels, or community groups. Contains NO email, phone,
+// or private residential addresses.
+// Fields:
+//   - title: string (required, max 100) - Short summary of requested food
+//   - organizationName: string (required, max 80) - Public organization name
+//   - organizationType: string (required, enum: Shelter|Community Kitchen|NGO|Student Hostel|Neighborhood Group)
+//   - ownerId: string (required, max 128, immutable) - Firebase Auth UID or 'community-seed'
+//   - area: string (required, max 100) - Public neighborhood/area name
+//   - dietaryNeeds: list of strings (optional, max 6 items, max 30 chars each)
+//   - neededPortions: int (required, 1..500) - Total portions requested
+//   - fulfilledPortions: int (required, 0..500) - Portions pledged so far
+//   - neededByLabel: string (required, max 80) - Human-readable deadline
+//   - neededByIso: string (required, max 40, ISO 8601) - Request deadline
+//   - notes: string (optional, max 400) - Pickup or food preference details
+//   - status: string (required, enum: open|fulfilled|closed)
+//   - isSeeded: bool (optional) - True for starter request board items
+//   - createdAt: string (required, max 40, ISO 8601, immutable)
+//   - updatedAt: string (required, max 40, ISO 8601)
+//
+// Collection: bookings
+// Document ID: {bookingId} (auto-generated ID)
+// Private reservation records linking a recipient to a donation.
+// Fields:
+//   - donationId: string (required, max 128, immutable) - Reserved donation ID
+//   - donationTitle: string (required, max 100) - Snapshot of donation title
+//   - donationImageKey: string (required, enum: bakery|produce|meals|fruit|cafe|hero)
+//   - unitLabel: string (optional, max 40) - Snapshot of unit label
+//   - donorName: string (required, max 80) - Public donor display name
+//   - donorId: string (required, max 128, immutable) - Firebase Auth UID of donor
+//   - recipientId: string (required, max 128, immutable) - Firebase Auth UID of recipient
+//   - recipientName: string (required, max 80) - Recipient display name for pickup
+//   - portions: int (required, 1..50, immutable) - Reserved portion count
+//   - pickupCode: string (required, max 16, pattern ^HS-[A-Z0-9]{4,8}$, immutable)
+//   - pickupWindowLabel: string (required, max 80) - Pickup window snapshot
+//   - pickupLocation: string (required, max 160) - Pickup location snapshot
+//   - holdExpiresAt: string (optional, max 40, ISO 8601) - Auto-release hold expiry
+//   - checkedInAt: string (optional, max 40, ISO 8601) - On-my-way check-in timestamp
+//   - note: string (optional, max 300) - Pickup note from recipient
+//   - status: string (required, enum: confirmed|picked_up|cancelled|expired)
+//   - createdAt: string (required, max 40, ISO 8601, immutable)
+//   - updatedAt: string (required, max 40, ISO 8601)
+//
+// Collection: waitlist
+// Document ID: {entryId} (composite {donationId}_{userId}, truncated to 180 chars)
+// Private waitlist entries for claimed or limited donation listings.
+// Fields:
+//   - donationId: string (required, max 128, immutable) - Target donation ID
+//   - donationTitle: string (required, max 100) - Snapshot of donation title
+//   - donorId: string (required, max 128, immutable) - Firebase Auth UID of donor
+//   - userId: string (required, max 128, immutable) - Firebase Auth UID of subscriber
+//   - userName: string (required, max 80) - Subscriber display name
+//   - portionsWanted: int (required, 1..20) - Desired portion count
+//   - status: string (required, enum: waiting|notified|left)
+//   - createdAt: string (required, max 40, ISO 8601, immutable)
+//   - updatedAt: string (required, max 40, ISO 8601)
+//
+// ===============================================================
+// Access Matrix
+// ===============================================================
+//
+// 1. /donations/{donationId}
+//    - get, list: Public (if true). Explicitly intended so visitors
+//      can browse live remaining fresh food listings before signing in.
+//      No PII (email, phone) or private pickup codes are stored here.
+//      Matches frontend query:
+//        - orderBy('createdAt', 'desc'), limit(100)
+//    - create, update, delete: Denied (if false). All seeding, donor
+//      listing CRUD, waitlistCount updates, and atomic remainingPortions
+//      decrements/restores are performed strictly by server.js via
+//      firebase-admin/firestore after verifying Firebase ID tokens.
+//
+// 2. /requests/{requestId}
+//    - get, list: Public (if true). Explicitly intended so visitors
+//      and donors can browse the demand-first community request board
+//      before signing in. No email, phone, or private addresses are stored.
+//      Matches frontend query:
+//        - orderBy('createdAt', 'desc'), limit(100)
+//    - create, update, delete: Denied (if false). All request creation
+//      and fulfillment pledges execute strictly in server.js via
+//      firebase-admin/firestore transactions.
+//
+// 3. /bookings/{bookingId}
+//    - get: Authenticated participants only when document exists
+//      (resource != null && isBookingParticipant()).
+//    - list: Authenticated participants only
+//      (resource.data.recipientId == request.auth.uid ||
+//       resource.data.donorId == request.auth.uid).
+//      Matches frontend queries:
+//        - where('recipientId', '==', nextUser.uid), limit(100)
+//        - where('donorId', '==', nextUser.uid), limit(100)
+//    - create, update, delete: Denied (if false). All reservations,
+//      check-ins, cancellations, pickup completions, and hold expiries
+//      execute exclusively inside server.js Admin SDK transactions.
+//
+// 4. /waitlist/{entryId}
+//    - get: Authenticated participants only when document exists
+//      (resource != null && isWaitlistParticipant()).
+//    - list: Authenticated participants only
+//      (resource.data.userId == request.auth.uid ||
+//       resource.data.donorId == request.auth.uid).
+//      Matches frontend query:
+//        - where('userId', '==', nextUser.uid), limit(50)
+//    - create, update, delete: Denied (if false). All waitlist signups,
+//      notifications, and removals execute exclusively inside server.js
+//      Admin SDK transactions and batches.
+//
+// 5. /{document=**} (all other paths)
+//    - read, write: Denied (if false). Default-deny baseline.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user is either the booking recipient or donor
+    function isBookingParticipant() {
+      return isAuthenticated() &&
+        (resource.data.recipientId == request.auth.uid ||
+         resource.data.donorId == request.auth.uid);
+    }
+
+    // Check if the authenticated user is either the waitlist subscriber or donor
+    function isWaitlistParticipant() {
+      return isAuthenticated() &&
+        (resource.data.userId == request.auth.uid ||
+         resource.data.donorId == request.auth.uid);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Public community food catalog (no email, phone, or pickup codes).
+    // All mutations are server-owned via firebase-admin/firestore.
+    match /donations/{donationId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    // Public demand-first community food request board (no email, phone, or private addresses).
+    // All mutations are server-owned via firebase-admin/firestore.
+    match /requests/{requestId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    // Private reservation records scoped to recipient and donor.
+    // All mutations are server-owned via firebase-admin/firestore transactions.
+    match /bookings/{bookingId} {
+      allow get: if resource != null && isBookingParticipant();
+      allow list: if isBookingParticipant();
+      allow create, update, delete: if false;
+    }
+
+    // Private waitlist entries scoped to subscriber and donor.
+    // All mutations are server-owned via firebase-admin/firestore transactions.
+    match /waitlist/{entryId} {
+      allow get: if resource != null && isWaitlistParticipant();
+      allow list: if isWaitlistParticipant();
+      allow create, update, delete: if false;
+    }
+
+    // Default deny on all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
